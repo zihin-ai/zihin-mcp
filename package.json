@@ -1,6 +1,6 @@
 {
   "name": "@zihin/mcp-server",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "mcpName": "ai.zihin/mcp-server",
   "description": "Zihin MCP server: a stdio-to-HTTP proxy for Claude Desktop, Cursor, Claude Code and other MCP clients.",
   "type": "module",
@@ -19,6 +19,7 @@
   "files": [
     "bin/zihin-mcp.js",
     "src/index.js",
+    "src/keepalive.js",
     "src/install-skills.js",
     "plugin/.claude-plugin/plugin.json",
     "plugin/.claude-plugin/icon.png",

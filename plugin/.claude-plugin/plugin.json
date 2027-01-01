@@ -1,7 +1,7 @@
 {
   "name": "zihin",
   "description": "Connect Claude Code to Zihin.ai to work with hosted AI agents, tools, triggers and processes. Sign in with your Zihin account, or use an optional API key. Includes platform skills.",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "userConfig": {
     "api_key": {
       "type": "string",

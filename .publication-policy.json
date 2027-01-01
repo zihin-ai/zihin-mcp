@@ -5,6 +5,7 @@
     "LICENSE",
     "bin/zihin-mcp.js",
     "src/index.js",
+    "src/keepalive.js",
     "src/install-skills.js",
     "plugin/.claude-plugin/plugin.json",
     "plugin/.claude-plugin/icon.png",
@@ -18,6 +19,7 @@
     "LICENSE",
     "bin/zihin-mcp.js",
     "src/index.js",
+    "src/keepalive.js",
     "src/install-skills.js"
   ]
 }

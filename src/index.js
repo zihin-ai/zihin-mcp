@@ -3,10 +3,10 @@ import { Server } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { writeSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { createKeepalive } from './keepalive.js';
 const VERSION = createRequire(import.meta.url)('../package.json').version;
 const DEFAULT_MCP_URL = 'https://llm.zihin.ai/mcp';
 const VALID_KEY_PREFIXES = ['zhn_live_', 'zhn_test_', 'zhn_dev_'];
-const KEEPALIVE_INTERVAL_MS = 30000;
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 30000;
 const MAX_RECONNECT_ATTEMPTS = 10;
@@ -42,7 +42,6 @@ export async function startProxy() {
     let remoteResources = [];
     let remotePrompts = [];
     let reconnecting = false;
-    let keepaliveTimer = null;
     let inFlightRemoteCalls = 0;
     function setRemoteTools(tools) {
         remoteTools = tools;
@@ -102,7 +101,7 @@ export async function startProxy() {
         remotePrompts = promptsResult.status === 'fulfilled' ? promptsResult.value.prompts : [];
         log(`Discovered: ${remoteTools.length} tools, ${remoteResources.length} resources, ${remotePrompts.length} prompts`);
         await identifyTenant();
-        startKeepalive();
+        keepalive.start(toolsResult.status === 'fulfilled' ? toolsResult.value.ttlMs : undefined);
     }
     async function identifyTenant() {
         try {
@@ -141,38 +140,28 @@ export async function startProxy() {
             process.exit(1);
         }
     }
-    function startKeepalive() {
-        stopKeepalive();
-        keepaliveTimer = setInterval(async () => {
-            if (inFlightRemoteCalls > 0)
-                return;
-            try {
-                const result = await remoteClient.listTools(undefined, { cacheMode: 'bypass' });
-                const signature = JSON.stringify(result.tools);
-                if (signature !== remoteToolsSignature) {
-                    log(`Keepalive: tools updated (${remoteTools.length} → ${result.tools.length})`);
-                    setRemoteTools(result.tools);
-                    remoteClient.listTools(undefined, { cacheMode: 'refresh' }).catch(() => { });
-                }
+    const keepalive = createKeepalive({
+        isBusy: () => inFlightRemoteCalls > 0,
+        probe: async () => {
+            const result = await remoteClient.listTools(undefined, { cacheMode: 'bypass' });
+            if (JSON.stringify(result.tools) !== remoteToolsSignature) {
+                log(`Keepalive: tools updated (${remoteTools.length} → ${result.tools.length})`);
+                setRemoteTools(result.tools);
+                remoteClient.listTools(undefined, { cacheMode: 'refresh' }).catch(() => { });
             }
-            catch (error) {
-                failIfFatal(error);
-                log('Keepalive failed; reconnecting...');
-                reconnect();
-            }
-        }, KEEPALIVE_INTERVAL_MS);
-    }
-    function stopKeepalive() {
-        if (keepaliveTimer) {
-            clearInterval(keepaliveTimer);
-            keepaliveTimer = null;
-        }
-    }
+            return result;
+        },
+        onFailure: (error) => {
+            failIfFatal(error);
+            log('Keepalive failed; reconnecting...');
+            reconnect();
+        },
+    });
     async function reconnect(attempt = 0) {
         if (reconnecting)
             return;
         reconnecting = true;
-        stopKeepalive();
+        keepalive.stop();
         if (attempt >= MAX_RECONNECT_ATTEMPTS) {
             log(`Maximum reconnection attempts reached (${MAX_RECONNECT_ATTEMPTS}). Shutting down.`);
             process.exit(1);
@@ -314,7 +303,7 @@ export async function startProxy() {
     log('═══════════════════════════════════════════════════════');
     const cleanup = async () => {
         log('Shutting down...');
-        stopKeepalive();
+        keepalive.stop();
         try {
             await remoteClient.close();
         }

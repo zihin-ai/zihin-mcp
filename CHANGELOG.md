@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.1
+
+- Keepalive follows the catalog lifetime announced by the server (`ttlMs`): about every 5 minutes instead of
+  every 30 seconds, between 30 seconds and 15 minutes. A tool added or removed on the server shows up within that time.
+- Update dependencies with known vulnerabilities (`cross-spawn`, `zod`).
+
 ## 2.3.0
 
 - Claude Code plugin: sign in with your Zihin account at `https://llm.zihin.ai/mcp`. The
