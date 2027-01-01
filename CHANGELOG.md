@@ -3,8 +3,12 @@
 ## 2.3.1
 
 - Keepalive follows the catalog lifetime announced by the server (`ttlMs`): about every 5 minutes instead of
-  every 30 seconds, between 30 seconds and 15 minutes. A tool added or removed on the server shows up within that time.
+  every 30 seconds, between 30 seconds and about 15 minutes. The proxy refreshes its tool list at that pace; the
+  assistant sees the change the next time it lists the tools. A key revoked while the proxy is idle is noticed at the
+  next check.
 - Update dependencies with known vulnerabilities (`cross-spawn`, `zod`).
+- The lockfile (Docker image and tests) moves the MCP SDK from 2.0.0 to 2.6.0, now under the Apache-2.0 license. The
+  accepted range for npm installs is unchanged (`^2.0.0`).
 
 ## 2.3.0
 

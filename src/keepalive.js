@@ -6,7 +6,7 @@
  * negative, which would probe before the TTL).
  *
  * - With a remote call in flight the tick does not probe (a failed probe reconnects, and that would abort
- *   the user's call) and waits the same interval again.
+ *   the user's call) and tries again in 30 s, so a long call does not postpone the probe by a whole interval.
  * - `stop()` invalidates a tick in flight: it does not schedule another one when it ends.
  * - A failed probe goes to `onFailure` and schedules nothing; whoever reconnects calls `start()` again.
  */
@@ -20,13 +20,13 @@ export function createKeepalive({ probe, isBusy, onFailure, setTimer = setTimeou
     let timer = null;
     let generation = 0;
     let ttlMs;
-    function arm(gen) {
+    function arm(gen, delay = keepaliveDelayMs(ttlMs, random)) {
         timer = setTimer(async () => {
             timer = null;
             if (gen !== generation)
                 return;
             if (isBusy())
-                return arm(gen);
+                return arm(gen, keepaliveDelayMs(undefined, random));
             try {
                 ttlMs = (await probe())?.ttlMs;
             }
@@ -37,7 +37,7 @@ export function createKeepalive({ probe, isBusy, onFailure, setTimer = setTimeou
             }
             if (gen === generation)
                 arm(gen);
-        }, keepaliveDelayMs(ttlMs, random));
+        }, delay);
     }
     function stop() {
         generation++;

@@ -44,17 +44,18 @@ describe('createKeepalive', () => {
     assert.equal(c.pending()[0].ms, KEEPALIVE_INTERVAL_MS);
   });
 
-  it('call in flight: no probe, and the same interval again', async () => {
+  it('call in flight: no probe, and a new try in 30 s; then back to the TTL', async () => {
     const c = fakeClock();
     let busy = true; let probes = 0;
     const k = createKeepalive({ ...c, random: () => 0, isBusy: () => busy, onFailure() {}, probe: async () => { probes++; return { ttlMs: 300_000 }; } });
     k.start(300_000);
     await c.fire();
     assert.equal(probes, 0);
-    assert.equal(c.pending()[0].ms, 300_000);
+    assert.equal(c.pending()[0].ms, KEEPALIVE_INTERVAL_MS);
     busy = false;
     await c.fire();
     assert.equal(probes, 1);
+    assert.equal(c.pending()[0].ms, 300_000);
   });
 
   it('stop() with a probe in flight: that tick schedules nothing', async () => {
@@ -66,6 +67,19 @@ describe('createKeepalive', () => {
     await flush();
     k.stop();
     release({ ttlMs: 60_000 });
+    await p;
+    assert.equal(c.pending().length, 0);
+  });
+
+  it('probe that fails after stop(): no onFailure (no second reconnection)', async () => {
+    const c = fakeClock();
+    let fail;
+    const k = createKeepalive({ ...c, random: () => 0, isBusy: () => false, onFailure: () => assert.fail('must not reconnect'), probe: () => new Promise((_, r) => { fail = r; }) });
+    k.start(60_000);
+    const p = c.fire();
+    await flush();
+    k.stop();
+    fail(new Error('aborted'));
     await p;
     assert.equal(c.pending().length, 0);
   });
